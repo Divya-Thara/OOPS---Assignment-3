@@ -1,0 +1,120 @@
+import java.util.*;
+
+// Generic Book class
+class Book<T> {
+    private T content;
+    private boolean isBorrowed;
+
+    public Book(T content) {
+        this.content = content;
+        this.isBorrowed = false;
+    }
+
+    public T getContent() {
+        return content;
+    }
+
+    public boolean isBorrowed() {
+        return isBorrowed;
+    }
+
+    public void borrow() {
+        isBorrowed = true;
+    }
+
+    public void returned() {
+        isBorrowed = false;
+    }
+
+    @Override
+    public String toString() {
+        return "Book{" + content + ", borrowed=" + isBorrowed + "}";
+    }
+}
+
+// Library class
+class Library<T> {
+    private List<Book<T>> books;
+
+    public Library(List<Book<T>> books) {
+        this.books = books;
+    }
+
+    // synchronized borrow method with wait/notify
+    public synchronized Book<T> borrowBook() {
+        while (true) {
+            for (Book<T> book : books) {
+                if (!book.isBorrowed()) {
+                    book.borrow();
+                    System.out.println(Thread.currentThread().getName() + " borrowed " + book.getContent());
+                    return book;
+                }
+            }
+            try {
+                // wait if no books are available
+                System.out.println(Thread.currentThread().getName() + " is waiting for a book...");
+                wait();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+        }
+    }
+
+    // synchronized return method
+    public synchronized void returnBook(Book<T> book) {
+        if (book != null && book.isBorrowed()) {
+            book.returned();
+            System.out.println(Thread.currentThread().getName() + " returned " + book.getContent());
+            notifyAll(); // notify waiting threads
+        }
+    }
+}
+
+// Borrower class
+class Borrower<T> extends Thread {
+    private Library<T> library;
+
+    public Borrower(Library<T> library, String name) {
+        super(name);
+        this.library = library;
+    }
+
+    @Override
+    public void run() {
+        Book<T> borrowedBook = library.borrowBook();
+        try {
+            if (borrowedBook != null) {
+                // simulate reading time
+                Thread.sleep(1000);
+                library.returnBook(borrowedBook);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}
+
+// Main class
+public class LibrarySystem {
+    public static void main(String[] args) {
+        List<Book<String>> books = new ArrayList<>();
+        books.add(new Book<>("The Alchemist"));
+        books.add(new Book<>("1984"));
+        books.add(new Book<>("Moby Dick"));
+
+        Library<String> library = new Library<>(books);
+
+        // Create borrower threads
+        Thread t1 = new Borrower<>(library, "Reader-1");
+        Thread t2 = new Borrower<>(library, "Reader-2");
+        Thread t3 = new Borrower<>(library, "Reader-3");
+        Thread t4 = new Borrower<>(library, "Reader-4");
+
+        // Start threads
+        t1.start();
+        t2.start();
+        t3.start();
+        t4.start();
+    }
+}
